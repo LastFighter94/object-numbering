@@ -9,6 +9,8 @@ class Base(DeclarativeBase):
 
 
 class Note(Base):
+    """Preserve the legacy table in Alembic metadata for upgrades."""
+
     __tablename__ = "notes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

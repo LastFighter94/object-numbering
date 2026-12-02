@@ -48,7 +48,7 @@ function ProjectPicker({ integration, project, setProject }) {
   const [choice, setChoice] = useState('');
   const action = useAction();
   const load = page => action.run(async () => {
-    const data = await loadProjects(integration, fetch, `api/numbering/projects/${page}`);
+    const data = await loadProjects(integration, page);
     setResult(data);
     setChoice('');
   });
