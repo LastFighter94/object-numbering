@@ -1,0 +1,298 @@
+{
+  "format": "gipvision-operation-catalog/v1",
+  "schema_sha256": "6a757d5938b4e80bdf503286bf46ccff6381ff631b6344987909e8e27ba0041e",
+  "operations": {
+    "v1_gip_vision_v1_health_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/health/"
+    },
+    "v1_gip_vision_v1_markers_tag_standard_52h13_render_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/markers/tag-standard-52h13/render/"
+    },
+    "v1_gip_vision_v1_news_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/news/"
+    },
+    "v1_gip_vision_v1_projects_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/projects/"
+    },
+    "v1_gip_vision_v1_projects_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/"
+    },
+    "v1_gip_vision_v1_projects_models_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/projects/{project_id}/models/"
+    },
+    "v1_gip_vision_v1_projects_models_ifc_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/{project_id}/models/ifc/"
+    },
+    "v1_gip_vision_v1_projects_task_boards_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/projects/{project_id}/task-boards/"
+    },
+    "v1_gip_vision_v1_projects_task_boards_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/{project_id}/task-boards/"
+    },
+    "v1_gip_vision_v1_projects_task_boards_tasks_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/{project_id}/task-boards/{board_id}/tasks/"
+    },
+    "v1_gip_vision_v1_projects_tasks_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/projects/{project_id}/tasks/"
+    },
+    "v1_gip_vision_v1_projects_tasks_bcf_export_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/{project_id}/tasks/bcf/export/"
+    },
+    "v1_gip_vision_v1_projects_tasks_bcf_import_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/projects/{project_id}/tasks/bcf/import/"
+    },
+    "v1_gip_vision_v1_projects_tasks_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/projects/{project_id}/tasks/{task_id}/"
+    },
+    "v1_gip_vision_v1_session_by_scan_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/by_scan/"
+    },
+    "v1_gip_vision_v1_session_by_scan_ifc_auto_hide_visibility_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/session/by_scan/{session_id}/ifc-auto-hide-visibility/"
+    },
+    "v1_gip_vision_v1_session_by_virtual_anchor_circle_directional_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/by_virtual_anchor/circle-directional/"
+    },
+    "v1_gip_vision_v1_session_by_virtual_anchor_corner_directional_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/by_virtual_anchor/corner-directional/"
+    },
+    "v1_gip_vision_v1_session_by_virtual_anchor_rectangle_short_side_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/by_virtual_anchor/rectangle-short-side/"
+    },
+    "v1_gip_vision_v1_session_by_virtual_anchor_segment_directional_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/by_virtual_anchor/segment-directional/"
+    },
+    "v1_gip_vision_v1_session_by_virtual_anchor_ifc_auto_hide_visibility_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v1/session/by_virtual_anchor/{session_id}/ifc-auto-hide-visibility/"
+    },
+    "v1_gip_vision_v1_session_resolve_by_onetime_code_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/resolve-by-onetime-code/"
+    },
+    "v1_gip_vision_v1_session_usage_start_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/usage/start/"
+    },
+    "v1_gip_vision_v1_session_usage_finish_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/usage/{usage_id}/finish/"
+    },
+    "v1_gip_vision_v1_session_usage_heartbeat_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v1/session/usage/{usage_id}/heartbeat/"
+    },
+    "v2_gip_vision_v2_boards_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/boards/{board_id}/"
+    },
+    "v2_gip_vision_v2_board_bcf_export": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/boards/{board_id}/bcf/export/"
+    },
+    "v2_gip_vision_v2_board_bcf_import": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/boards/{board_id}/bcf/import/"
+    },
+    "v2_gip_vision_v2_board_stages_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/boards/{board_id}/stages/"
+    },
+    "v2_gip_vision_v2_board_tasks_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/boards/{board_id}/tasks/"
+    },
+    "v2_gip_vision_v2_board_tasks_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/boards/{board_id}/tasks/"
+    },
+    "v2_gip_vision_v2_companies_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/companies/"
+    },
+    "v2_gip_vision_v2_companies_employees_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/companies/{company_id}/employees/"
+    },
+    "v2_gip_vision_v2_companies_groups_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/companies/{company_id}/groups/"
+    },
+    "v2_gip_vision_v2_groups_members_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/groups/{group_id}/members/"
+    },
+    "v2_gip_vision_v2_marker_label_file": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/marker-labels/{label_id}/file/"
+    },
+    "v2_gip_vision_v2_me_permissions_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/me/permissions/"
+    },
+    "v2_gip_vision_v2_models_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/models/{model_id}/"
+    },
+    "v2_gip_vision_v2_projects_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/"
+    },
+    "v2_gip_vision_v2_projects_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/"
+    },
+    "v2_gip_vision_v2_projects_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/"
+    },
+    "v2_gip_vision_v2_analytics_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/analytics/"
+    },
+    "v2_gip_vision_v2_ar_sessions_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/ar-sessions/"
+    },
+    "v2_gip_vision_v2_project_bcf_export": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/bcf/export/"
+    },
+    "v2_gip_vision_v2_boards_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/boards/"
+    },
+    "v2_gip_vision_v2_boards_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/boards/"
+    },
+    "v2_gip_vision_v2_element_status_assignments_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/element-status-assignments/"
+    },
+    "v2_gip_vision_v2_marker_labels_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/marker-labels/"
+    },
+    "v2_gip_vision_v2_project_members_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/members/"
+    },
+    "v2_gip_vision_v2_models_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/models/"
+    },
+    "v2_gip_vision_v2_models_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/models/"
+    },
+    "v2_gip_vision_v2_sod_contents": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/contents/"
+    },
+    "v2_gip_vision_v2_sod_files_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/files/"
+    },
+    "v2_gip_vision_v2_sod_files_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/files/"
+    },
+    "v2_gip_vision_v2_sod_folders_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/folders/"
+    },
+    "v2_gip_vision_v2_sod_statistics": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/statistics/"
+    },
+    "v2_gip_vision_v2_sod_quota": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/storage/"
+    },
+    "v2_gip_vision_v2_sod_trash_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/trash/"
+    },
+    "v2_gip_vision_v2_sod_uploads_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/sod/uploads/"
+    },
+    "v2_gip_vision_v2_project_tasks_list": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/projects/{project_id}/tasks/"
+    },
+    "v2_gip_vision_v2_viewer_links_create": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/projects/{project_id}/viewer-links/"
+    },
+    "v2_gip_vision_v2_sod_files_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/sod/files/{file_id}/"
+    },
+    "v2_gip_vision_v2_sod_files_update": {
+      "method": "PATCH",
+      "path": "/api/gip-vision/v2/sod/files/{file_id}/"
+    },
+    "v2_gip_vision_v2_sod_files_delete": {
+      "method": "DELETE",
+      "path": "/api/gip-vision/v2/sod/files/{file_id}/"
+    },
+    "v2_gip_vision_v2_sod_files_download": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/sod/files/{file_id}/download/"
+    },
+    "v2_gip_vision_v2_sod_folders_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/sod/folders/{folder_id}/"
+    },
+    "v2_gip_vision_v2_sod_folders_update": {
+      "method": "PATCH",
+      "path": "/api/gip-vision/v2/sod/folders/{folder_id}/"
+    },
+    "v2_gip_vision_v2_sod_folders_delete": {
+      "method": "DELETE",
+      "path": "/api/gip-vision/v2/sod/folders/{folder_id}/"
+    },
+    "v2_gip_vision_v2_sod_trash_restore": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/sod/trash/{entry_id}/restore/"
+    },
+    "v2_gip_vision_v2_sod_uploads_patch": {
+      "method": "PATCH",
+      "path": "/api/gip-vision/v2/sod/uploads/{resource_id}/"
+    },
+    "v2_gip_vision_v2_sod_uploads_delete": {
+      "method": "DELETE",
+      "path": "/api/gip-vision/v2/sod/uploads/{resource_id}/"
+    },
+    "v2_gip_vision_v2_sod_uploads_complete": {
+      "method": "POST",
+      "path": "/api/gip-vision/v2/sod/uploads/{resource_id}/complete/"
+    },
+    "v2_gip_vision_v2_tasks_retrieve": {
+      "method": "GET",
+      "path": "/api/gip-vision/v2/tasks/{task_id}/"
+    }
+  }
+}
