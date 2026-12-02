@@ -2,12 +2,13 @@
   "format": "gipvision-plugin/v1",
   "name": "object-numbering",
   "version": "1.0.0",
-  "description": "Чек-лист команды: общие дела и проекты GIP VISION",
+  "description": "Автонумерация объектов и договоров компании",
   "runtime": "python3.12",
   "entrypoint": "backend.app:app",
   "migrations": "migrations",
   "permissions": [
     "GET /api/gip-vision/v2/projects/",
-    "GET /api/gip-vision/v2/me/permissions/"
+    "GET /api/gip-vision/v2/projects/{project_id}/",
+    "GET /api/gip-vision/v2/companies/{company_id}/employees/"
   ]
 }

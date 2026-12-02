@@ -20,10 +20,10 @@ export async function request(route, options = {}, fetcher = fetch) {
   return result;
 }
 
-export async function loadProjects(integration, fetcher = fetch) {
+export async function loadProjects(integration, fetcher = fetch, route = 'api/projects') {
   if (integration?.mode !== 'connected' || integration.available !== true)
     throw new Error('Проекты доступны после подключения к GIP VISION.');
-  const result = await request('api/projects', {}, fetcher);
+  const result = await request(route, {}, fetcher);
   // PublicV2ProjectListSerializer / PublicV2ProjectSerializer from the public schema:
   // count, page, page_size, results[{id, project_name, ...}]. Do not guess another envelope.
   if (!result || !Number.isInteger(result.count) || result.count < 0

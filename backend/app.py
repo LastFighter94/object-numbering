@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.gipvision import IntegrationUnavailable, call, current_user, is_local_development
 from backend.models import Note
+from backend.numbering import create_registry
 from backend.files import FileError, MAX_FILE_BYTES, MediaStore
 
 
@@ -34,6 +35,8 @@ def create_app(database=None):
     files = MediaStore(filename.parent / "media")
     app.extensions["files"] = files
 
+    app.register_blueprint(create_registry(engine))
+
     @event.listens_for(engine, "connect")
     def configure_sqlite(connection, record):
         connection.execute("PRAGMA foreign_keys=ON")
@@ -42,11 +45,13 @@ def create_app(database=None):
     @app.before_request
     def identify_user():
         if request.path.startswith("/api/"):
-            g.current_user = current_user()
+            g.current_user = current_user(with_permissions=False)
+            if g.current_user.get("installation_id") and request.path.startswith(("/api/notes", "/api/files")):
+                return jsonify(detail="Операция недоступна в корпоративном реестре."), 404
 
     @app.errorhandler(IntegrationUnavailable)
     def unavailable(error):
-        return jsonify(detail=str(error)), 403
+        return jsonify(detail=str(error)), error.status
 
     @app.errorhandler(FileError)
     def file_error(error):
@@ -60,6 +65,12 @@ def create_app(database=None):
     def health():
         with engine.connect() as connection:
             connection.execute(text("SELECT id, completed FROM notes LIMIT 0"))
+            connection.execute(text("SELECT tenant, start_number FROM numbering_settings LIMIT 0"))
+            if not connection.execute(text("SELECT 1 FROM numbering_signature WHERE id = 1")).scalar():
+                return jsonify(ok=False), 503
+            connection.execute(text("SELECT id, number FROM numbering_objects LIMIT 0"))
+            connection.execute(text("SELECT id, code FROM numbering_codes LIMIT 0"))
+            connection.execute(text("SELECT id, number FROM numbering_contracts LIMIT 0"))
         return jsonify(ok=True)
 
     @app.get("/api/context")

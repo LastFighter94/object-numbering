@@ -91,14 +91,17 @@ def api(path, *, method="GET", query=None, body=None):
         connection.request("POST", "/broker", body=payload, headers={"Content-Type": "application/json"})
         response = connection.getresponse()
         if response.status != 200:
-            raise IntegrationUnavailable("Операция GIP VISION недоступна.")
+            status = 403 if response.status in (401, 403) else 503
+            raise IntegrationUnavailable("Операция GIP VISION недоступна.", status)
         raw = response.read(2 * 1024 * 1024 + 1)
         if len(raw) > 2 * 1024 * 1024:
             raise IntegrationUnavailable("Ответ GIP VISION превышает допустимый размер.")
         result = json.loads(raw)
         if isinstance(result, dict) and isinstance(result.get("status"), int):
             if result["status"] >= 400:
-                raise IntegrationUnavailable("У текущего пользователя нет доступа к этой операции.")
+                if result["status"] in (401, 403):
+                    raise IntegrationUnavailable("У текущего пользователя нет доступа к этой операции.", 403)
+                raise IntegrationUnavailable("Не удалось выполнить операцию GIP VISION.", 503)
             return result.get("body", result.get("data"))
         return result
     except (OSError, ValueError, http.client.HTTPException):
@@ -126,7 +129,7 @@ def installation_snapshot(viewer):
     """Read the complete roster for this runtime. No company or user selector is accepted."""
     if is_local_development() and not viewer.get("installation_id"):
         return {"installation_id": "local", "company_id": 1, "installer_id": viewer["id"],
-                "members": [{"id": viewer["id"], "name": viewer.get("name") or "Разработчик"}], "total": 1}
+                "members": [{"id": viewer["id"], "name": viewer.get("display_name") or viewer.get("name") or "Разработчик"}], "total": 1}
     if not viewer.get("installation_id"):
         raise IntegrationUnavailable("Подключите плагин для компании.", 403)
     connection = UnixHTTPConnection("/runtime/broker.sock")

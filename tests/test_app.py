@@ -138,3 +138,20 @@ def test_integration_hint_requires_both_local_broker_and_offline_identity(applic
     assert client.get("/api/context", headers=identity(0)).json["integration"] == {
         "available": True, "mode": "connected",
     }
+
+
+def test_upgrade_from_completed_checklist_opens_empty_registry(tmp_path, monkeypatch):
+    database = tmp_path / "previous.sqlite"
+    monkeypatch.setenv("GIP_PLUGIN_DATABASE", str(database))
+    config = Config(str(ROOT / "alembic.ini"))
+    command.upgrade(config, "0002")
+    with sqlite3.connect(database) as connection:
+        connection.execute("INSERT INTO notes(body,completed,author_id,author_name,created_at) VALUES(?,?,?,?,?)",
+                           ("Старый пункт", 1, 21, "Арсений Тестов", "2026-01-01T00:00:00"))
+    command.upgrade(config, "head")
+    command.upgrade(config, "head")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT body,completed FROM notes").fetchall() == [("Старый пункт", 1)]
+        for table in ("numbering_objects", "numbering_contracts", "numbering_settings", "numbering_codes"):
+            assert connection.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

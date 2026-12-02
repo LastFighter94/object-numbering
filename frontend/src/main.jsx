@@ -1,200 +1,405 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { loadProjects, request } from './api.js';
 import './style.css';
-import { request, loadProjects } from './api';
-import FilesPanel from './FilesPanel';
 
-const FILTERS = [{ id: 'all', label: 'Все' }, { id: 'active', label: 'В работе' }, { id: 'done', label: 'Готово' }];
-const dateFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric' });
+const formats = {
+  disabled: 'Выключена', object: 'Объект', executor: 'Объект — исполнитель',
+  work: 'Объект — работы', both: 'Объект — исполнитель — работы',
+};
+const codeLabels = { executor: 'Код исполнителя', work: 'Код работ' };
+const formatCodes = { object: [], executor: ['executor'], work: ['work'], both: ['executor', 'work'] };
+const send = (route, method, data) => request(`api/numbering/${route}`, { method, body: JSON.stringify(data) });
 
-function Icon({ name, className = '' }) {
-  const paths = {
-    check: <path d="m5 12 4 4L19 6" />,
-    plus: <path d="M12 5v14M5 12h14" />,
-    edit: <><path d="m15 5 4 4M5 19l4-1L20 7a2.8 2.8 0 0 0-4-4L5 14z" /><path d="M13 20h7" /></>,
-    trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></>,
-    folder: <path d="M3 7V5h6l2 2h10v12H3z" />,
-    list: <><path d="m4 7 1 1 2-3m-3 9 1 1 2-3M11 7h9M11 14h9M11 20h6" /></>,
-    arrow: <path d="m9 5 7 7-7 7" />,
-  };
-  return <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+function requestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function NoteDate({ value }) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return <time dateTime={value} title={date.toLocaleString('ru')}>{dateFormat.format(date)}</time>;
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  async function run(action) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try { await action(); }
+    catch (problem) { setError(problem.message); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return { busy, error, run };
+}
+
+function ErrorMessage({ message }) {
+  return message ? <p className="alert" role="alert">{message}</p> : null;
+}
+
+function SelectField({ label, children, ...props }) {
+  return <label>{label}<select {...props}>{children}</select></label>;
+}
+
+function ProjectPicker({ integration, project, setProject }) {
+  const [result, setResult] = useState(null);
+  const [choice, setChoice] = useState('');
+  const action = useAction();
+  const load = page => action.run(async () => {
+    const data = await loadProjects(integration, fetch, `api/numbering/projects/${page}`);
+    setResult(data);
+    setChoice('');
+  });
+  return <details>
+    <summary>Привязка проекта GIP VISION</summary>
+    {project && <div className="toolbar">
+      <span>{project.project_name}</span>
+      <button type="button" className="secondary" onClick={() => { setChoice(''); setProject(null); }}>Снять привязку</button>
+    </div>}
+    {integration.available ? <>
+      <button type="button" className="secondary" disabled={action.busy} onClick={() => load(1)}>
+        {action.busy ? 'Загрузка…' : 'Загрузить мои проекты'}
+      </button>
+      {result && <div className="toolbar">
+        {result.results.length ? <SelectField label="Проект" value={choice} onChange={event => {
+          const id = event.target.value;
+          setChoice(id);
+          if (id) setProject(result.results.find(item => item.id === id));
+        }}>
+          <option value="">Выберите проект</option>
+          {result.results.map(item => <option key={item.id} value={item.id}>{item.project_name}</option>)}
+        </SelectField> : <p>Доступных проектов нет.</p>}
+        {result.page > 1 && <button type="button" className="secondary" disabled={action.busy}
+          onClick={() => load(result.page - 1)}>Назад</button>}
+        {result.page * result.page_size < result.count && <button type="button" className="secondary"
+          disabled={action.busy} onClick={() => load(result.page + 1)}>Далее</button>}
+      </div>}
+    </> : <p>Проекты доступны при подключении к GIP VISION.</p>}
+    <ErrorMessage message={action.error} />
+  </details>;
+}
+
+function ObjectForm({ employees, integration, onSaved, onClose }) {
+  const [title, setTitle] = useState('');
+  const [responsible, setResponsible] = useState(employees.length === 1 ? String(employees[0].id) : '');
+  const [proposal, setProposal] = useState(null);
+  const [proposalError, setProposalError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [project, setProject] = useState(null);
+  const key = useRef(null);
+  const titleField = useRef(null);
+  const action = useAction();
+
+  useEffect(() => { titleField.current?.focus(); }, []);
+  useEffect(() => {
+    if (responsible === '') return;
+    let active = true;
+    send('proposal', 'POST', { responsible_id: Number(responsible) }).then(data => {
+      if (active) setProposal({ responsible, number: data.number, token: data.token });
+    }).catch(error => {
+      if (active) setProposalError(error.message);
+    });
+    return () => { active = false; };
+  }, [responsible, attempt]);
+
+  const number = proposal?.responsible === responsible ? proposal.number : null;
+  return <form className="entry" onSubmit={event => {
+    event.preventDefault();
+    key.current ??= requestId();
+    action.run(async () => {
+      const item = await send('objects', 'POST', { title, responsible_id: Number(responsible),
+        proposal_token: proposal?.token, project_id: project?.id ?? null, request_id: key.current });
+      onSaved(`Объект № ${item.number} сохранён.`);
+    });
+  }}>
+    <h3>Новый объект</h3>
+    <fieldset disabled={action.busy}>
+      <div className="fields">
+        <label>Название<input ref={titleField} value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} /></label>
+        <SelectField label="Ответственный" value={responsible} required onChange={event => {
+          setProposal(null);
+          setProposalError('');
+          setResponsible(event.target.value);
+        }}>
+          <option value="">Выберите сотрудника</option>
+          {employees.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}
+        </SelectField>
+        <label>Номер<input readOnly value={number ?? ''} placeholder={responsible && !proposalError ? 'Расчёт…' : '—'} /></label>
+      </div>
+      {proposalError && <>
+        <ErrorMessage message={proposalError} />
+        <button type="button" className="secondary" onClick={() => {
+          setProposalError('');
+          setAttempt(attempt + 1);
+        }}>Повторить расчёт</button>
+      </>}
+      <ProjectPicker integration={integration} project={project} setProject={setProject} />
+      <div className="toolbar">
+        <button disabled={number === null}>{action.busy ? 'Сохранение…' : 'Сохранить объект'}</button>
+        <button className="secondary" type="button" onClick={onClose}>Отмена</button>
+      </div>
+    </fieldset>
+    <ErrorMessage message={action.error} />
+  </form>;
+}
+
+function ContractForm({ state, onSaved, onClose }) {
+  const [object, setObject] = useState('');
+  const [selected, setSelected] = useState({});
+  const titleField = useRef(null);
+  const key = useRef(null);
+  const action = useAction();
+  const kinds = formatCodes[state.settings.contract_format] || [];
+  const obj = state.objects.find(item => String(item.id) === object);
+  const codeValues = kinds.map(kind => state.codes.find(code => code.id === Number(selected[kind]))?.code);
+  const preview = obj && codeValues.every(Boolean) ? [obj.number, ...codeValues].join('-') : '';
+  useEffect(() => { titleField.current?.focus(); }, []);
+  return <form className="entry" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    key.current ??= requestId();
+    action.run(async () => {
+      const item = await send('contracts', 'POST', { title: data.get('title'), object_id: Number(object),
+        ...Object.fromEntries(kinds.map(kind => [`${kind}_id`, Number(selected[kind])])), request_id: key.current });
+      onSaved(`Договор № ${item.number} сохранён.`);
+    });
+  }}>
+    <h3>Новый договор</h3>
+    <fieldset disabled={action.busy}>
+      <div className="fields">
+        <label>Название<input name="title" ref={titleField} required maxLength={200} /></label>
+        <SelectField label="Объект" required value={object} onChange={event => setObject(event.target.value)}>
+          <option value="">Выберите объект</option>
+          {state.objects.map(item => <option value={item.id} key={item.id}>{item.number} · {item.title}</option>)}
+        </SelectField>
+        {kinds.map(kind => <SelectField key={kind} label={codeLabels[kind]} value={selected[kind] || ''} required
+          onChange={event => setSelected({ ...selected, [kind]: event.target.value })}>
+          <option value="">Выберите значение</option>
+          {state.codes.filter(code => code.kind === kind).map(code =>
+            <option value={code.id} key={code.id}>{code.code} · {code.name}</option>)}
+        </SelectField>)}
+        <label>Номер<input readOnly value={preview} placeholder="—" /></label>
+      </div>
+      {kinds.filter(kind => !state.codes.some(code => code.kind === kind)).map(kind =>
+        <p className="muted" key={kind}>Справочник «{codeLabels[kind]}» пуст. Обратитесь к администратору компании.</p>)}
+      <div className="toolbar">
+        <button>{action.busy ? 'Сохранение…' : 'Сохранить договор'}</button>
+        <button className="secondary" type="button" onClick={onClose}>Отмена</button>
+      </div>
+    </fieldset>
+    <ErrorMessage message={action.error} />
+  </form>;
+}
+
+function Rules({ settings, refresh }) {
+  const action = useAction();
+  return <form className="entry" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    action.run(async () => {
+      await send('settings', 'PUT', { scope: data.get('scope'), start_number: Number(data.get('start_number')),
+        contract_format: data.get('contract_format') });
+      await refresh('Правила сохранены.');
+    });
+  }}>
+    <h3>Правила нумерации</h3>
+    <fieldset disabled={action.busy}>
+      <div className="fields">
+        <SelectField label="Открытые объекты для расчёта" name="scope" defaultValue={settings.scope}>
+          <option value="company">Вся компания</option><option value="employee">Выбранный ответственный</option>
+        </SelectField>
+        <label>Начальный номер<input name="start_number" type="number" min="1" max="999999999999"
+          defaultValue={settings.start_number} required /></label>
+        <SelectField label="Нумерация договоров" name="contract_format" defaultValue={settings.contract_format}>
+          {Object.entries(formats).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+        </SelectField>
+      </div>
+      <button>Сохранить правила</button>
+    </fieldset>
+    <ErrorMessage message={action.error} />
+  </form>;
+}
+
+function Directory({ kind, codes, refresh }) {
+  const action = useAction();
+  const [editing, setEditing] = useState(null);
+  return <section className="entry">
+    <h3>{codeLabels[kind]}</h3>
+    <form key={editing?.id || 'new'} onSubmit={event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      action.run(async () => {
+        await send(editing ? `codes/${editing.id}` : 'codes', editing ? 'PUT' : 'POST',
+          { kind, name: data.get('name'), code: data.get('code') });
+        form.reset();
+        setEditing(null);
+        await refresh('Код сохранён.');
+      });
+    }}>
+      <fieldset disabled={action.busy}>
+        <div className="fields">
+          <label>Название<input name="name" required maxLength={100} defaultValue={editing?.name} /></label>
+          <label>Код<input name="code" required maxLength={20} defaultValue={editing?.code} /></label>
+        </div>
+        <div className="toolbar">
+          <button>{editing ? 'Сохранить код' : 'Добавить код'}</button>
+          {editing && <button type="button" className="secondary" onClick={() => setEditing(null)}>Отмена</button>}
+        </div>
+      </fieldset>
+    </form>
+    <ErrorMessage message={action.error} />
+    {codes.length > 0 && <ul className="code-list">{codes.map(code => <li key={code.id}>
+      <span><strong>{code.code}</strong> · {code.name}</span>
+      <div className="toolbar">
+        <button type="button" className="secondary" disabled={action.busy} onClick={() => setEditing(code)}>Изменить</button>
+        <button type="button" className="secondary" disabled={action.busy} onClick={() => action.run(async () => {
+          await send(`codes/${code.id}`, 'DELETE');
+          if (editing?.id === code.id) setEditing(null);
+          await refresh('Код удалён.');
+        })}>Удалить</button>
+      </div>
+    </li>)}</ul>}
+  </section>;
+}
+
+function Import({ employees, refresh }) {
+  const action = useAction();
+  return <form className="entry" onSubmit={event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const file = form.elements.csv.files[0];
+    action.run(async () => {
+      if (!file || file.size > 2_000_000) throw new Error('Выберите CSV размером до 2 МБ.');
+      const result = await send('import', 'POST', { csv: await file.text() });
+      form.reset();
+      await refresh(`Загружено объектов: ${result.imported}.`);
+    });
+  }}>
+    <h3>Первоначальная загрузка</h3>
+    <p className="muted">CSV в UTF-8. Заголовок <code>number;title;responsible_id;status</code>. Статусы <code>open</code> и <code>closed</code>.</p>
+    {employees.length > 0 && <details><summary>ID сотрудников для CSV</summary>
+      <ul>{employees.map(person => <li key={person.id}>{person.id} · {person.name}</li>)}</ul>
+    </details>}
+    <fieldset disabled={action.busy}>
+      <div className="toolbar">
+        <label>Файл реестра<input name="csv" type="file" accept=".csv,text/csv" required /></label>
+        <button>{action.busy ? 'Загрузка…' : 'Загрузить CSV'}</button>
+      </div>
+    </fieldset>
+    <ErrorMessage message={action.error} />
+  </form>;
+}
+
+function ObjectTable({ state, refresh }) {
+  const action = useAction();
+  const names = new Map(state.employees.map(person => [person.id, person.name]));
+  if (!state.objects.length) return <p className="empty">В реестре пока нет доступных объектов.</p>;
+  return <>
+    <ErrorMessage message={action.error} />
+    <div className="table-scroll"><table>
+      <thead><tr><th>Номер</th><th>Объект</th><th>Ответственный</th><th>Статус</th><th><span className="sr-only">Действие</span></th></tr></thead>
+      <tbody>{state.objects.map(item => <tr key={item.id}>
+        <td className="number">{item.number}</td>
+        <td>{item.title}{item.project_id && <small title={item.project_id}>Проект GIP VISION привязан</small>}</td>
+        <td>{names.get(item.responsible_id) || `ID ${item.responsible_id}`}</td>
+        <td><span className={`status ${item.status}`}>{item.status === 'open' ? 'Открыт' : 'Закрыт'}</span></td>
+        <td><button className="secondary" disabled={action.busy} onClick={() => action.run(async () => {
+          const status = item.status === 'open' ? 'closed' : 'open';
+          await send(`objects/${item.id}`, 'PATCH', { status });
+          await refresh(status === 'open' ? 'Объект открыт.' : 'Объект закрыт.');
+        })}>{item.status === 'open' ? 'Закрыть' : 'Открыть'}</button></td>
+      </tr>)}</tbody>
+    </table></div>
+  </>;
 }
 
 function App() {
   const [context, setContext] = useState(null);
-  const [notes, setNotes] = useState([]);
-  const [body, setBody] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [state, setState] = useState(null);
+  const [tab, setTab] = useState('objects');
+  const [form, setForm] = useState('');
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [draft, setDraft] = useState('');
-  const [projects, setProjects] = useState(null);
-  const [projectLoading, setProjectLoading] = useState(false);
-  const [projectError, setProjectError] = useState('');
-  const loadingGeneration = useRef(0);
-  const operationInFlight = useRef(false);
-  const projectsInFlight = useRef(false);
-  const addInput = useRef(null);
-  const editInput = useRef(null);
-  const editButtons = useRef(new Map());
-  const filterButtons = useRef(new Map());
-  const projectsButton = useRef(null);
 
-  const user = context?.user;
-  const offline = context?.integration?.mode === 'offline';
-  const integrationAvailable = context?.integration?.available === true && !offline;
-  const completed = notes.filter(note => note.completed).length;
-  const visible = notes.filter(note => filter === 'all' || (filter === 'done' ? note.completed : !note.completed));
-  const controlsLocked = busy !== null || editing !== null;
-
-  async function initialize() {
-    const generation = ++loadingGeneration.current;
-    setLoading(true); setLoadError('');
+  async function load() {
+    setError('');
     try {
-      const [nextContext, data] = await Promise.all([request('api/context'), request('api/notes')]);
-      if (!nextContext?.user || !Array.isArray(data?.items)) throw new Error('Не удалось прочитать список. Повторите загрузку.');
-      if (generation === loadingGeneration.current) { setContext(nextContext); setNotes(data.items); }
-    } catch (failure) { if (generation === loadingGeneration.current) setLoadError(failure.message); }
-    finally { if (generation === loadingGeneration.current) setLoading(false); }
+      const [profile, registry] = await Promise.all([request('api/context'), request('api/numbering/state')]);
+      setContext(profile);
+      setState(registry);
+    } catch (problem) { setError(problem.message); }
   }
 
-  useEffect(() => {
-    initialize();
-    return () => { loadingGeneration.current++; };
-  }, []);
-  useEffect(() => { if (editing !== null) editInput.current?.focus(); }, [editing]);
-
-  async function mutate(key, action, message) {
-    if (operationInFlight.current) return false;
-    operationInFlight.current = true;
-    setBusy(key); setError(''); setNotice('');
-    try { await action(); setNotice(message); return true; }
-    catch (failure) { setError(failure.message); return false; }
-    finally { operationInFlight.current = false; setBusy(null); }
+  async function refresh(success) {
+    setMessage(success);
+    setError('');
+    try { setState(await request('api/numbering/state')); }
+    catch (problem) { setError(`Не удалось обновить реестр. ${problem.message}`); }
   }
+  useEffect(() => { load(); }, []);
 
-  async function add(event) {
-    event.preventDefault();
-    if (!body.trim() || !user || editing !== null) return;
-    await mutate('add', async () => {
-      const note = await request('api/notes', { method: 'POST', body: JSON.stringify({ body: body.trim() }) });
-      setNotes(previous => [note, ...previous]); setBody(''); setFilter('all');
-    }, 'Пункт добавлен.');
-    requestAnimationFrame(() => addInput.current?.focus());
-  }
-
-  function closeEditor(id) {
-    setEditing(null); setDraft('');
-    requestAnimationFrame(() => editButtons.current.get(id)?.focus());
-  }
-
-  async function saveEdit(event, note) {
-    event.preventDefault();
-    if (!draft.trim() || note.author_id !== user?.id) return;
-    const saved = await mutate(note.id, async () => {
-      const updated = await request(`api/notes/${note.id}`, { method: 'PATCH', body: JSON.stringify({ body: draft.trim() }) });
-      setNotes(previous => previous.map(item => item.id === updated.id ? updated : item));
-    }, 'Изменения сохранены.');
-    if (saved) closeEditor(note.id);
-    else requestAnimationFrame(() => editInput.current?.focus());
-  }
-
-  async function toggle(note) {
-    if (note.author_id !== user?.id || editing !== null) return;
-    const saved = await mutate(note.id, async () => {
-      const updated = await request(`api/notes/${note.id}`, { method: 'PATCH', body: JSON.stringify({ completed: !note.completed }) });
-      setNotes(previous => previous.map(item => item.id === updated.id ? updated : item));
-    }, note.completed ? 'Пункт возвращён в работу.' : 'Пункт выполнен.');
-    requestAnimationFrame(() => {
-      if (saved && filter !== 'all') filterButtons.current.get(filter)?.focus();
-      else document.getElementById(`item-${note.id}`)?.focus();
-    });
-  }
-
-  async function remove(note) {
-    if (note.author_id !== user?.id || editing !== null) return;
-    const removed = await mutate(note.id, async () => {
-      await request(`api/notes/${note.id}`, { method: 'DELETE' });
-      setNotes(previous => previous.filter(item => item.id !== note.id));
-    }, 'Пункт удалён.');
-    requestAnimationFrame(() => {
-      if (removed) addInput.current?.focus();
-      else document.getElementById(`delete-${note.id}`)?.focus();
-    });
-  }
-
-  async function showProjects() {
-    if (!integrationAvailable || projectsInFlight.current) return;
-    projectsInFlight.current = true;
-    setProjectLoading(true); setProjectError('');
-    try { setProjects(await loadProjects(context.integration)); }
-    catch (failure) { setProjectError(failure.message); }
-    finally { projectsInFlight.current = false; setProjectLoading(false); requestAnimationFrame(() => projectsButton.current?.focus()); }
-  }
-
-  return <main className="app-shell">
-    <header className="page-header">
-      <div className="topline"><span className="brand"><span className="brand-mark"><Icon name="check" /></span>GIP VISION</span>
-        {context && <span className={`connection ${offline ? 'offline' : ''}`}><span aria-hidden="true" />{offline ? 'Автономный режим' : user.display_name || user.name || 'Участник'}</span>}
+  const onSaved = success => {
+    setForm('');
+    refresh(success);
+  };
+  return <main className="shell">
+    <header>
+      <div className="topline"><span className="brand">GIP VISION</span>
+        {context && <span className="muted">{context.integration.available
+          ? context.user.display_name || context.user.name
+          : 'Автономный режим'}</span>}
       </div>
-      <h1>Чек-лист команды</h1>
-      <p>Общий список дел. Каждый управляет своими пунктами.</p>
+      <h1>Объекты и договоры</h1>
     </header>
-
-    <section className="checklist-card" aria-label="Общий чек-лист" aria-busy={loading}>
-      {loading ? <div className="state-view" role="status"><span className="spinner" aria-hidden="true" /><p>Загружаем список…</p></div>
-        : loadError ? <div className="state-view"><p className="error-text" role="alert">{loadError}</p><button className="button primary" onClick={initialize}>Повторить загрузку</button></div>
-          : <>
-            <div className="list-heading"><h2>Общий список</h2><span className="progress-label">Готово <strong>{completed}</strong> из {notes.length}</span></div>
-            <div className="progress-track" role="progressbar" aria-label="Выполненные пункты" aria-valuemin={0} aria-valuemax={notes.length || 1} aria-valuenow={completed} aria-valuetext={`Готово ${completed} из ${notes.length}`}><span style={{ width: `${notes.length ? completed / notes.length * 100 : 0}%` }} /></div>
-
-            <form className="add-form" onSubmit={add}>
-              <label htmlFor="new-item">Что нужно сделать?</label>
-              <div className="composer"><textarea ref={addInput} id="new-item" value={body} onChange={event => setBody(event.target.value)} maxLength={2000} rows={2} placeholder="Например, согласовать план на неделю" disabled={controlsLocked} />
-                <button className="button primary" disabled={!body.trim() || controlsLocked}><Icon name="plus" />{busy === 'add' ? 'Добавляем…' : 'Добавить'}</button>
-              </div>
-            </form>
-
-            <div className="list-toolbar"><div className="filters" role="group" aria-label="Показать пункты">{FILTERS.map(item => <button key={item.id} ref={node => { if (node) filterButtons.current.set(item.id, node); else filterButtons.current.delete(item.id); }} className={filter === item.id ? 'selected' : ''} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} disabled={controlsLocked}>{item.label}</button>)}</div></div>
-            <div className="feedback" aria-live="polite" aria-atomic="true">{!error && notice && <span className="success-text"><Icon name="check" />{notice}</span>}</div>
-            {error && <div className="action-error" role="alert">{error}</div>}
-
-            {visible.length ? <ul className="checklist">{visible.map(note => {
-              const own = note.author_id === user.id;
-              const isEditing = editing === note.id;
-              const label = note.body.length > 80 ? `${note.body.slice(0, 80)}…` : note.body;
-              return <li className={`checklist-item ${note.completed ? 'is-complete' : ''}`} key={note.id} aria-busy={busy === note.id}>
-                <input id={`item-${note.id}`} className="check-toggle" type="checkbox" checked={Boolean(note.completed)} disabled={!own || controlsLocked} onChange={() => toggle(note)} aria-label={`${note.completed ? 'Вернуть в работу' : 'Отметить выполненным'}: ${label}`} title={own ? undefined : 'Изменить пункт может его автор'} />
-                <div className="item-content">
-                  {isEditing ? <form className="edit-form" onSubmit={event => saveEdit(event, note)}><label className="sr-only" htmlFor={`edit-item-${note.id}`}>Текст пункта</label><textarea id={`edit-item-${note.id}`} ref={editInput} value={draft} maxLength={2000} rows={3} onChange={event => setDraft(event.target.value)} disabled={busy !== null} onKeyDown={event => { if (event.key === 'Escape' && busy === null) { event.preventDefault(); closeEditor(note.id); } }} /><div className="edit-actions"><button className="button primary small" disabled={busy !== null || !draft.trim() || draft.trim() === note.body}>{busy === note.id ? 'Сохраняем…' : 'Сохранить'}</button><button className="button quiet small" type="button" disabled={busy !== null} onClick={() => closeEditor(note.id)}>Отмена</button></div></form>
-                    : <p className="item-body">{note.body}</p>}
-                  <div className="item-meta"><span>{note.author_name || 'Участник'}</span><span className="meta-separator" aria-hidden="true">·</span><NoteDate value={note.created_at} /></div>
-                </div>
-                {own && !isEditing && <div className="item-actions"><button className="icon-button" ref={node => { if (node) editButtons.current.set(note.id, node); else editButtons.current.delete(note.id); }} aria-label={`Изменить пункт: ${label}`} title="Изменить" disabled={controlsLocked} onClick={() => { setEditing(note.id); setDraft(note.body); setError(''); setNotice(''); }}><Icon name="edit" /></button><button id={`delete-${note.id}`} className="icon-button delete-button" aria-label={`Удалить пункт: ${label}`} title="Удалить" disabled={controlsLocked} onClick={() => remove(note)}><Icon name="trash" /></button></div>}
-              </li>;
-            })}</ul> : <div className="empty-state"><span className="empty-icon"><Icon name={filter === 'done' ? 'check' : 'list'} /></span><h3>{!notes.length ? 'Пока нет пунктов' : filter === 'done' ? 'Готовые пункты появятся здесь' : 'Все пункты выполнены'}</h3><p>{!notes.length ? 'Добавьте первое дело в поле выше.' : filter === 'done' ? 'Отметьте выполненным один из своих пунктов.' : 'Можно выдохнуть или добавить новое дело.'}</p>{notes.length > 0 && <button className="button quiet small" onClick={() => setFilter('all')}>Показать все</button>}</div>}
-          </>}
-    </section>
-
-    {context && <FilesPanel key={user.id} user={user} />}
-    {context && <details className="projects-card"><summary><span><Icon name="folder" />Мои проекты</span><Icon className="details-arrow" name="arrow" /></summary><div className="projects-content">
-      {!integrationAvailable ? <p>{offline ? 'Автономный режим: чек-лист работает полностью. Проекты доступны после входа в GIP VISION.' : 'Подключение к GIP VISION сейчас недоступно. Чек-лист продолжает работать.'}</p> : <>
-        <div className="projects-toolbar"><p>Проекты, к которым у вас есть доступ в GIP VISION.</p><button ref={projectsButton} className="button secondary small" onClick={showProjects} disabled={projectLoading}>{projectLoading ? 'Загружаем…' : projectError ? 'Повторить' : projects ? 'Обновить' : 'Показать проекты'}</button></div>
-        {projectError && <p className="project-error" role="alert">{projectError}</p>}
-        <div aria-live="polite" aria-busy={projectLoading}>{projects && <>{projects.results.length ? <ul className="project-list">{projects.results.map(item => <li key={item.id}><Icon name="folder" /><span>{item.project_name || 'Без названия'}</span></li>)}</ul> : <p className="project-empty">Доступных проектов пока нет.</p>}{projects.count > projects.results.length && <p className="project-limit">Показано {projects.results.length} из {projects.count} проектов.</p>}</>}</div>
-      </>}
-    </div></details>}
-    <footer className="page-footer">Создано в GIP VISION</footer>
+    <ErrorMessage message={error} />
+    {error && <button className="secondary" onClick={load}>Обновить реестр</button>}
+    {!state && !error && <p role="status">Загрузка реестра…</p>}
+    {state && <>
+      <nav aria-label="Разделы реестра">
+        {[['objects', 'Объекты'], ['contracts', 'Договоры'], ...(state.admin ? [['settings', 'Настройки']] : [])]
+          .map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined}
+            onClick={() => { setTab(id); setForm(''); setMessage(''); }}>{label}</button>)}
+      </nav>
+      <p className="feedback" role="status">{message}</p>
+      <ErrorMessage message={state.roster_error} />
+      {tab === 'objects' && <section className="panel" aria-labelledby="objects-heading">
+        <div className="heading"><h2 id="objects-heading">Реестр объектов</h2>
+          {!form && <button disabled={!state.employees.length} onClick={() => { setForm('object'); setMessage(''); }}>
+            Создать объект
+          </button>}
+        </div>
+        {form === 'object' && <ObjectForm employees={state.employees} integration={context.integration}
+          onSaved={onSaved} onClose={() => setForm('')} />}
+        <ObjectTable state={state} refresh={refresh} />
+      </section>}
+      {tab === 'contracts' && <section className="panel" aria-labelledby="contracts-heading">
+        <div className="heading"><h2 id="contracts-heading">Реестр договоров</h2>
+          {!form && state.settings.contract_format !== 'disabled' && <button disabled={!state.objects.length}
+            onClick={() => { setForm('contract'); setMessage(''); }}>Зарегистрировать договор</button>}
+        </div>
+        {state.settings.contract_format === 'disabled' && <p className="muted">Нумерация договоров выключена.</p>}
+        {form === 'contract' && <ContractForm state={state} onSaved={onSaved} onClose={() => setForm('')} />}
+        {!state.contracts.length ? <p className="empty">В реестре пока нет доступных договоров.</p> :
+          <div className="table-scroll"><table>
+            <thead><tr><th>Номер</th><th>Договор</th><th>Объект</th></tr></thead>
+            <tbody>{state.contracts.map(item => {
+              const obj = state.objects.find(record => record.id === item.object_id);
+              return <tr key={item.id}><td className="number">{item.number}</td><td>{item.title}</td>
+                <td>{obj && `${obj.number} · ${obj.title}`}</td></tr>;
+            })}</tbody>
+          </table></div>}
+      </section>}
+      {tab === 'settings' && state.admin && <section className="panel" aria-labelledby="settings-heading">
+        <div className="heading"><h2 id="settings-heading">Настройки компании</h2></div>
+        <Rules settings={state.settings} refresh={refresh} />
+        {Object.keys(codeLabels).map(kind => <Directory key={kind} kind={kind}
+          codes={state.codes.filter(code => code.kind === kind)} refresh={refresh} />)}
+        <Import employees={state.employees} refresh={refresh} />
+      </section>}
+    </>}
   </main>;
 }
 
